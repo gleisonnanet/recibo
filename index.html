@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Recibos Profissional</title>
+    <style>
+        /* Estilos gerais e para dispositivos móveis */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            padding: 10px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 20px auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .tabs { display: flex; background: #f5f5f5; }
+        .tab {
+            flex: 1; padding: 15px; background: #e0e0e0; border: none; cursor: pointer;
+            font-size: 14px; font-weight: 600; transition: all 0.3s ease;
+        }
+        .tab.active { background: white; color: #4CAF50; }
+        .tab-content { display: none; padding: 20px; }
+        .tab-content.active { display: block; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; font-size: 14px; }
+        input, textarea, select {
+            width: 100%; padding: 12px; border: 2px solid #e0e0e0;
+            border-radius: 8px; font-size: 16px; transition: border-color 0.3s ease;
+        }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: #4CAF50; }
+        textarea { resize: vertical; min-height: 80px; }
+        .btn {
+            background: linear-gradient(135deg, #4CAF50, #45a049); color: white; border: none;
+            padding: 15px 25px; border-radius: 8px; font-size: 16px; font-weight: 600;
+            cursor: pointer; width: 100%; margin-top: 10px; transition: transform 0.2s ease;
+        }
+        .btn:hover { transform: translateY(-2px); }
+        .btn-secondary { background: linear-gradient(135deg, #6c757d, #5a6268); }
+        .btn-danger { background: linear-gradient(135deg, #f44336, #d32f2f); }
+        .recibo-preview {
+            background: #f9f9f9; border: 2px solid #e0e0e0; border-radius: 8px;
+            padding: 20px; margin: 20px 0; font-family: 'Courier New', monospace;
+            font-size: 14px; line-height: 1.6; color: #333;
+        }
+        .recibo-header { text-align: center; font-weight: bold; font-size: 18px; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .historico-item {
+            background: #f5f5f5; border-radius: 8px; padding: 15px; margin-bottom: 10px;
+            border-left: 4px solid #4CAF50; position: relative;
+        }
+        .historico-item h4 { color: #4CAF50; margin-bottom: 5px; }
+        .historico-item p { margin: 3px 0; font-size: 14px; color: #666; }
+        .delete-btn {
+            position: absolute; top: 10px; right: 10px; background: #f44336; color: white;
+            border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer;
+            font-weight: bold; line-height: 24px; text-align: center;
+        }
+        .action-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+        .action-buttons button { flex: 1; min-width: 120px; padding: 12px; font-size: 14px; }
+        .whatsapp { background: linear-gradient(135deg, #25D366, #128C7E); }
+        .email { background: linear-gradient(135deg, #EA4335, #D33B2C); }
+        .empty-state { text-align: center; color: #666; padding: 40px 20px; }
+        .empty-state div { font-size: 48px; margin-bottom: 10px; opacity: 0.5; }
+
+        @media (max-width: 480px) {
+            body { padding: 0; }
+            .container { margin: 0; border-radius: 0; min-height: 100vh; }
+        }
+        
+        @media print {
+            body, .container { padding: 0; margin: 0; box-shadow: none; }
+            .header, .tabs, .tab-content:not(#recibo), #recibo > *:not(#reciboGerado), #reciboGerado > .action-buttons, #reciboGerado > .btn-secondary {
+                display: none;
+            }
+            #recibo, #reciboGerado, #reciboPreview {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧾 Gerador de Recibos</h1>
+            <p>Profissional e Prático</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('emissor', this)">Meus Dados</button>
+            <button class="tab" onclick="showTab('recibo', this)">Novo Recibo</button>
+            <button class="tab" onclick="showTab('historico', this)">Histórico</button>
+        </div>
+
+        <div id="emissor" class="tab-content active">
+            <h3 style="margin-bottom: 20px; color: #4CAF50;">📝 Configurar Meus Dados</h3>
+            <div class="form-group"><label>Nome/Razão Social *</label><input type="text" id="emissorNome" placeholder="Seu nome completo ou empresa"></div>
+            <div class="form-group"><label>CPF/CNPJ *</label><input type="text" id="emissorDoc" placeholder="000.000.000-00"></div>
+            <div class="form-group"><label>Endereço</label><input type="text" id="emissorEndereco" placeholder="Sua Cidade - UF"></div>
+            <div class="form-group"><label>Telefone</label><input type="tel" id="emissorTelefone" placeholder="(00) 00000-0000"></div>
+            <div class="form-group"><label>E-mail</label><input type="email" id="emissorEmail" placeholder="seu@email.com"></div>
+            <button class="btn" onclick="salvarEmissor()">💾 Salvar Meus Dados</button>
+        </div>
+
+        <div id="recibo" class="tab-content">
+            <h3 style="margin-bottom: 20px; color: #4CAF50;">📄 Gerar Novo Recibo</h3>
+            <div class="form-group"><label>Nome do Cliente *</label><input type="text" id="clienteNome" placeholder="Nome completo do cliente"></div>
+            <div class="form-group"><label>CPF/CNPJ do Cliente</label><input type="text" id="clienteDoc" placeholder="Opcional"></div>
+            <div class="form-group"><label>Descrição do Serviço *</label><textarea id="servicoDesc" placeholder="Descreva detalhadamente o serviço prestado"></textarea></div>
+            <div class="form-group"><label>Valor (R$) *</label><input type="number" id="valor" step="0.01" placeholder="0,00"></div>
+            <div class="form-group"><label>Data da Prestação *</label><input type="date" id="dataPrestacao"></div>
+            <div class="form-group"><label>Forma de Pagamento</label>
+                <select id="formaPagamento">
+                    <option value="Dinheiro">Dinheiro</option><option value="Pix">Pix</option><option value="Cartão de Débito">Cartão de Débito</option>
+                    <option value="Cartão de Crédito">Cartão de Crédito</option><option value="Transferência Bancária">Transferência Bancária</option><option value="Cheque">Cheque</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Observações</label><textarea id="observacoes" placeholder="Informações adicionais (opcional)"></textarea></div>
+            <button class="btn" onclick="gerarRecibo()">📋 Gerar Recibo</button>
+            <div id="reciboGerado" style="display: none;">
+                <div class="recibo-preview" id="reciboPreview"></div>
+                <div class="action-buttons">
+                    <button class="btn whatsapp" onclick="compartilharWhatsApp()">📱 WhatsApp</button>
+                    <button class="btn email" onclick="compartilharEmail()">📧 E-mail</button>
+                    <button class="btn btn-secondary" onclick="imprimirRecibo()">📄 Imprimir / PDF</button>
+                </div>
+                <button class="btn" onclick="salvarReciboNoHistorico()">💾 Salvar no Histórico</button>
+            </div>
+        </div>
+
+        <div id="historico" class="tab-content">
+            <h3 style="margin-bottom: 20px; color: #4CAF50;">📚 Histórico de Recibos</h3>
+            <div class="form-group"><input type="text" id="searchInput" placeholder="🔍 Buscar por cliente ou descrição..." onkeyup="filtrarHistorico()"></div>
+            <div id="listaHistorico"></div>
+        </div>
+    </div>
+
+    <script>
+        let reciboAtual = null;
+
+        // Funções de inicialização
+        window.onload = function() {
+            carregarEmissor();
+            carregarHistorico();
+            document.getElementById('dataPrestacao').valueAsDate = new Date();
+        };
+
+        function showTab(tabName, element) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            element.classList.add('active');
+        }
+
+        // --- Funções de Dados do Emissor ---
+        function salvarEmissor() {
+            const emissor = {
+                nome: document.getElementById('emissorNome').value,
+                documento: document.getElementById('emissorDoc').value,
+                endereco: document.getElementById('emissorEndereco').value,
+                telefone: document.getElementById('emissorTelefone').value,
+                email: document.getElementById('emissorEmail').value
+            };
+            if (!emissor.nome || !emissor.documento) {
+                alert('Por favor, preencha Nome/Razão Social e CPF/CNPJ.');
+                return;
+            }
+            localStorage.setItem('emissorData', JSON.stringify(emissor));
+            alert('✅ Dados do emissor salvos com sucesso!');
+        }
+
+        function carregarEmissor() {
+            const emissorData = localStorage.getItem('emissorData');
+            if (emissorData) {
+                const emissor = JSON.parse(emissorData);
+                document.getElementById('emissorNome').value = emissor.nome || '';
+                document.getElementById('emissorDoc').value = emissor.documento || '';
+                document.getElementById('emissorEndereco').value = emissor.endereco || '';
+                document.getElementById('emissorTelefone').value = emissor.telefone || '';
+                document.getElementById('emissorEmail').value = emissor.email || '';
+            }
+        }
+
+        // --- Funções de Geração do Recibo ---
+        function gerarRecibo() {
+            const emissorData = localStorage.getItem('emissorData');
+            if (!emissorData) {
+                alert('Configure seus dados primeiro na aba "Meus Dados"');
+                showTab('emissor', document.querySelector('.tab'));
+                return;
+            }
+
+            const valor = parseFloat(document.getElementById('valor').value);
+            if (!document.getElementById('clienteNome').value || !document.getElementById('servicoDesc').value || !valor) {
+                alert('Por favor, preencha todos os campos obrigatórios (*)');
+                return;
+            }
+
+            const historico = JSON.parse(localStorage.getItem('recibosHistorico')) || [];
+            const proximoNumero = (historico.length > 0 ? Math.max(...historico.map(r => parseInt(r.numero))) : 0) + 1;
+
+            reciboAtual = {
+                id: Date.now(),
+                numero: proximoNumero.toString().padStart(3, '0'),
+                clienteNome: document.getElementById('clienteNome').value,
+                clienteDoc: document.getElementById('clienteDoc').value,
+                servicoDesc: document.getElementById('servicoDesc').value,
+                valor: valor,
+                valorExtenso: numeroParaExtenso(valor),
+                dataPrestacao: new Date(document.getElementById('dataPrestacao').value).toLocaleDateString('pt-BR', {timeZone: 'UTC'}),
+                dataEmissao: new Date().toLocaleDateString('pt-BR'),
+                formaPagamento: document.getElementById('formaPagamento').value,
+                observacoes: document.getElementById('observacoes').value,
+                emissor: JSON.parse(emissorData)
+            };
+            
+            const reciboHTML = `
+                <div class="recibo-header">RECIBO Nº ${reciboAtual.numero}</div>
+                <p><strong>Recebi de:</strong> ${reciboAtual.clienteNome}</p>
+                ${reciboAtual.clienteDoc ? `<p><strong>CPF/CNPJ:</strong> ${reciboAtual.clienteDoc}</p>` : ''}
+                <br>
+                <p><strong>A quantia de:</strong> R$ ${reciboAtual.valor.toFixed(2).replace('.', ',')} (${reciboAtual.valorExtenso})</p>
+                <br>
+                <p><strong>Referente à:</strong> ${reciboAtual.servicoDesc}</p>
+                <p><strong>Data da prestação:</strong> ${reciboAtual.dataPrestacao}</p>
+                <br>
+                <p><strong>Forma de pagamento:</strong> ${reciboAtual.formaPagamento}</p>
+                ${reciboAtual.observacoes ? `<br><p><strong>Observações:</strong> ${reciboAtual.observacoes}</p>` : ''}
+                <br><br>
+                <p style="text-align:center;">${reciboAtual.emissor.endereco || 'Brasil'}, ${reciboAtual.dataEmissao}</p>
+                <br><br>
+                <div style="text-align: center;">
+                    <div style="border-top: 1px solid #333; width: 250px; margin: 0 auto; padding-top: 5px;">
+                        <p><strong>${reciboAtual.emissor.nome}</strong></p>
+                        <p>CPF/CNPJ: ${reciboAtual.emissor.documento}</p>
+                        ${reciboAtual.emissor.telefone ? `<p>Tel: ${reciboAtual.emissor.telefone}</p>` : ''}
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('reciboPreview').innerHTML = reciboHTML;
+            document.getElementById('reciboGerado').style.display = 'block';
+            document.getElementById('reciboPreview').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- Funções do Histórico ---
+        function salvarReciboNoHistorico() {
+            if (!reciboAtual) {
+                alert("Gere um recibo primeiro.");
+                return;
+            }
+            let historico = JSON.parse(localStorage.getItem('recibosHistorico')) || [];
+            
+            // Evita duplicatas
+            if (historico.some(rec => rec.id === reciboAtual.id)) {
+                 alert('ℹ️ Este recibo já foi salvo no histórico.');
+                 return;
+            }
+
+            historico.unshift(reciboAtual); // Adiciona no início
+            localStorage.setItem('recibosHistorico', JSON.stringify(historico));
+            alert('✅ Recibo salvo no histórico com sucesso!');
+            carregarHistorico();
+        }
+
+        function carregarHistorico() {
+            const listaHistorico = document.getElementById('listaHistorico');
+            const historico = JSON.parse(localStorage.getItem('recibosHistorico')) || [];
+            
+            if (historico.length === 0) {
+                listaHistorico.innerHTML = `<div class="empty-state"><div>📄</div><p>Nenhum recibo encontrado</p><p>Gere e salve seu primeiro recibo na aba "Novo Recibo"</p></div>`;
+                return;
+            }
+
+            listaHistorico.innerHTML = historico.map(recibo => `
+                <div class="historico-item" id="recibo-${recibo.id}">
+                    <button class="delete-btn" onclick="excluirRecibo(${recibo.id})">X</button>
+                    <h4>Recibo Nº ${recibo.numero} - ${recibo.clienteNome}</h4>
+                    <p><strong>Valor:</strong> R$ ${recibo.valor.toFixed(2).replace('.', ',')}</p>
+                    <p><strong>Serviço:</strong> ${recibo.servicoDesc}</p>
+                    <p><strong>Data:</strong> ${recibo.dataPrestacao}</p>
+                </div>
+            `).join('');
+        }
+        
+        function excluirRecibo(id) {
+            if (!confirm('Tem certeza que deseja excluir este recibo? Esta ação não pode ser desfeita.')) return;
+            let historico = JSON.parse(localStorage.getItem('recibosHistorico')) || [];
+            const novoHistorico = historico.filter(r => r.id !== id);
+            localStorage.setItem('recibosHistorico', JSON.stringify(novoHistorico));
+            carregarHistorico();
+        }
+
+        function filtrarHistorico() {
+            const termo = document.getElementById('searchInput').value.toLowerCase();
+            const itens = document.querySelectorAll('.historico-item');
+            itens.forEach(item => {
+                const textoItem = item.textContent.toLowerCase();
+                item.style.display = textoItem.includes(termo) ? '' : 'none';
+            });
+        }
+
+        // --- Funções de Compartilhamento e Impressão ---
+        function getReciboTexto() {
+            if (!reciboAtual) return '';
+            let texto = `*RECIBO Nº ${reciboAtual.numero}*\n\n`;
+            texto += `*Valor:* R$ ${reciboAtual.valor.toFixed(2).replace('.', ',')}\n`;
+            texto += `*Recebi de:* ${reciboAtual.clienteNome}\n`;
+            if (reciboAtual.clienteDoc) texto += `*CPF/CNPJ:* ${reciboAtual.clienteDoc}\n`;
+            texto += `*Referente à:* ${reciboAtual.servicoDesc}\n`;
+            texto += `*Data da prestação:* ${reciboAtual.dataPrestacao}\n`;
+            texto += `*Forma de pagamento:* ${reciboAtual.formaPagamento}\n\n`;
+            texto += `Emitido em ${reciboAtual.dataEmissao} por:\n`;
+            texto += `*${reciboAtual.emissor.nome}*\n`;
+            texto += `CPF/CNPJ: ${reciboAtual.emissor.documento}`;
+            return texto;
+        }
+
+        function compartilharWhatsApp() {
+            if (!reciboAtual) return;
+            const texto = encodeURIComponent(getReciboTexto());
+            window.open(`https://api.whatsapp.com/send?text=${texto}`, '_blank');
+        }
+
+        function compartilharEmail() {
+            if (!reciboAtual) return;
+            const subject = encodeURIComponent(`Recibo de Serviço Nº ${reciboAtual.numero}`);
+            const body = encodeURIComponent(getReciboTexto().replace(/\*/g, '')); // Remove asteriscos para o corpo do e-mail
+            window.location.href = `mailto:?subject=${subject}&body=${body}`;
+        }
+
+        function imprimirRecibo() {
+            if (!reciboAtual) return;
+            window.print();
+        }
+
+        // --- Função Auxiliar: Valor por Extenso (Simplificada) ---
+        function numeroParaExtenso(n) {
+            if (n === null || n === undefined) return "";
+            const num = n.toFixed(2).split('.');
+            const [inteiro, centavos] = num;
+            
+            const porExtenso = (numero) => {
+                // Esta é uma implementação muito básica. Para valores altos, seria necessária uma lógica mais complexa.
+                const unidades = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+                const especiais = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+                const dezenas = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+                const centenas = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+
+                if (numero == 100) return "cem";
+                let str = '';
+                // Lógica simplificada para valores comuns
+                if (numero < 10) str = unidades[numero];
+                else if (numero < 20) str = especiais[numero - 10];
+                else if (numero < 100) str = dezenas[Math.floor(numero/10)] + (numero % 10 !== 0 ? ' e ' + unidades[numero % 10] : '');
+                else if (numero < 1000) str = centenas[Math.floor(numero/100)] + (numero % 100 !== 0 ? ' e ' + porExtenso(numero % 100) : '');
+                else return numero; // Retorna o número se for muito grande para a lógica simples
+                return str;
+            }
+
+            const intExtenso = porExtenso(parseInt(inteiro));
+            const centavosExtenso = porExtenso(parseInt(centavos));
+            
+            let resultado = `${intExtenso} ${parseInt(inteiro) === 1 ? 'real' : 'reais'}`;
+            if (parseInt(centavos) > 0) {
+                resultado += ` e ${centavosExtenso} ${parseInt(centavos) === 1 ? 'centavo' : 'centavos'}`;
+            }
+            return resultado;
+        }
+
+    </script>
+</body>
+</html>
